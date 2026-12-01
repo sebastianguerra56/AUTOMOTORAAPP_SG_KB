@@ -169,6 +169,7 @@
 
 <body>
 
+  { % csrf_token % }
 
   <!-- NAVBAR -->
 
@@ -178,7 +179,7 @@
 
       <a
         class="navbar-brand fw-bold"
-        href="{% url 'inicio' %}"
+        href="/inicio/"
       >
         Automotora
       </a>
@@ -207,7 +208,7 @@
 
             <a
               class="nav-link"
-              href="{% url 'inicio' %}"
+              href="/inicio/"
             >
               Inicio
             </a>
@@ -219,7 +220,7 @@
 
             <a
               class="nav-link active"
-              href="{% url 'catalogo' %}"
+              href="/catalogo/"
             >
               Catálogo
             </a>
@@ -231,12 +232,21 @@
 
             <a
               class="nav-link"
-              href="{% url 'crear_auto' %}"
+              href="/crear/"
             >
               Registrar auto
             </a>
 
           </li>
+          <li class="nav-item">
+
+            <button
+              class="nav-link"
+              href="/cerrar_sesion/"
+              id="CerrarSession"
+            >
+              Cerrar sesión
+            </button>
 
         </ul>
 
@@ -281,45 +291,44 @@
 <script>
     const listaVehiculos = document.getElementById('lista-vehiculos');
     const mensaje = document.getElementById('mensaje');
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    function redirigirLogin() {
+        window.location.replace("/?expired=1");
+    }
 
     async function cargarVehiculos() {
-
-        // Recuperar el token guardado durante el login
-        const token = sessionStorage.getItem('token');
-
-        // Comprobar si existe un token
-        if (!token) {
-            mensaje.textContent = 'Debes iniciar sesión para ver tus vehículos.';
-            window.location.href = '/';
-            return;
-        }
+        mensaje.textContent = "Consultando tareas...";
+        mensaje.className = "mensaje";
 
         try {
             // Consultar la API GET enviando el token
             const respuesta = await fetch('/api/vehiculos/', {
                 method: 'GET',
+                credentials: 'same-origin',
                 headers: {
-                    'Authorization': `Token ${token}`
+                    'Accept': 'application/json'
                 }
             });
 
             // Si la autenticación falla, volver al login
-            if (respuesta.status === 401 || respuesta.status === 403) {
-                sessionStorage.removeItem('token');
-                window.location.href = '/';
+            if (respuesta.status === 401) {
+                redirigirLogin();
+                return;
+            }
+
+            if (respuesta.status === 403) {
+                mensaje.textContent = 'No tienes permiso para ver el catálogo.';
+                mensaje.className = 'mensaje mensaje-error';
                 return;
             }
 
             if (!respuesta.ok) {
-                mensaje.textContent = 'Error al consultar el catálogo de vehículos.';
-                return;
+                throw new Error('No fue posible consultar el catalogo. Intenta nuevamente.');
             }
 
             // Convertir la respuesta JSON a un arreglo de JavaScript
             const vehiculos = await respuesta.json();
-
-            // Limpiar el contenedor antes de mostrar los resultados
-            listaVehiculos.replaceChildren();
 
             if (vehiculos.length === 0) {
                 mensaje.textContent = 'No existen vehículos registrados.';
@@ -388,6 +397,35 @@
             console.error('Error al cargar vehículos:', error);
         }
     }
+    document.getElementById('CerrarSession').addEventListener('click', async function() {
+      const confirmar = confirm("¿Estás seguro de que deseas cerrar sesión?");
+      if (!confirmar) {
+          return;
+      }
+      this.disabled = true;
+      this.textContent = "Cerrando sesión...";  
+      try {
+            const respuesta = await fetch('/web/logout/', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRFToken': csrfToken
+                }
+            });
+
+            if (respuesta.ok) {
+                window.location.href = '/';
+            } else {
+                alert('Error al cerrar sesión. Intenta nuevamente.');
+                this.disabled = false;
+                this.textContent = "Cerrar sesión";
+            }
+        } catch (error) {
+            alert('Error de conexión con el servidor. Intenta nuevamente.');
+            this.disabled = false;
+            this.textContent = "Cerrar sesión";
+        }
+    });
 
     // Ejecutar la consulta al cargar la página
     cargarVehiculos();
