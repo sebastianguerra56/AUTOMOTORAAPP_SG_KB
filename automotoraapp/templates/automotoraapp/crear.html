@@ -112,6 +112,8 @@
 
 <body>
 
+  {% csrf_token %}
+
   <h1>Registrar nuevo vehículo</h1>
 
   <div class="form-container">
@@ -205,7 +207,7 @@
         <input type="date" id="fecha_registro" name="fecha_registro" class="form-control" max="{{ fecha_actual }}" required>
       </div>
 
-      <button type="submit" class="btn-naranja w-100">REGISTRAR</button>
+      <button type="submit" class="btn-naranja w-100" id="btnRegistrar">REGISTRAR</button>
 
     </form>
     <!-- Mensajes API -->
@@ -215,7 +217,7 @@
 
 
   <a
-    href="{% url 'inicio' %}"
+    href="/inicio/"
     class="volver"
   >
     ← Volver al inicio
@@ -228,18 +230,12 @@
   <script>
     const formulario = document.getElementById('formVehiculo');
     const mensaje = document.getElementById('mensaje');
+    const botonRegistrar = document.getElementById('btnRegistrar');
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     formulario.addEventListener('submit', async function(event) {
       event.preventDefault();
-
-      // Recuperar el token guardado durante el login
-      const token = sessionStorage.getItem('token');
-
-      // Comprobar si existe un token
-      if (!token) {
-        mensaje.textContent = 'Debes iniciar sesión para registrar un vehículo.';
-        return;
-      }
 
       // Crear objeto con los datos del formulario
       const vehiculo = {
@@ -255,29 +251,50 @@
         fecha_registro: document.getElementById('fecha_registro').value
       };
 
+      botonRegistrar.disabled = true;
+      botonRegistrar.textContent = "Registrando...";
       try {
         const respuesta = await fetch('/api/vehiculos/', {
           method: 'POST',
+          credentials: 'same-origin',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Token ${token}`
+            "Accept": "application/json",
+            'X-CSRFToken': csrfToken
           },
           body: JSON.stringify(vehiculo)
         });
 
+        if (respuesta.status == 401){
+          window.location.replace("/?expired=1");
+          return;
+        }
+
         const datos = await respuesta.json();
 
         if (respuesta.ok) {
-          mensaje.textContent = 'Vehículo registrado exitosamente.';
-          window.location.href = '/catalogo/';
-        } else if (respuesta.status === 401 || respuesta.status === 403) {
-          mensaje.textContent = 'Sesion no válida. Por favor, inicia sesión nuevamente.';
+          mostrarMensaje("Vehículo registrado exitosamente.","exito");
+          formulario.reset();
+          setTimeout(function() {
+            window.location.href = '/catalogo/';
+          }, 1200);
+        } else if (respuesta.status === 403) {
+          mostrarMensaje("No tienes permisos para registrar vehículos.","error");
         }else {
-          mensaje.textContent = `Error al registrar el vehículo: ${datos.error || 'Error desconocido'}`;
+            mostrarMensaje("Error al registrar el vehículo.", "error");
         }
       } catch (error) {
-        mensaje.textContent = `Error conexion con el servidor`;
+        mostrarMensaje("Error de conexión con el servidor.", "error");
         console.error(error);
+      } finally {
+        botonRegistrar.disabled = false;
+        botonRegistrar.textContent = "REGISTRAR";
       }
     });
+    function mostrarMensaje(texto, tipo) {
+      mensaje.textContent = texto;
+      mensaje.className = tipo === "exito" ? "mensaje mensaje-exito" : "mensaje mensaje-error";
+    }
   </script>
+</body>
+</html>
