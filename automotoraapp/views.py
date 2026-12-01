@@ -129,9 +129,9 @@ class SessionJWTAuthentication(BaseAuthentication):
 def login_pagina(request):
 
     if request.session.get("access") and request.session.get("refresh"):
-        return redirect("/tareas/")
+        return redirect("/inicio/")
 
-    return render(request, "tareasapp/login.html")
+    return render(request, "automotoraapp/login.html")
 
 @require_POST
 def login_web(request):
