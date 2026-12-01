@@ -313,7 +313,7 @@
                 required
             >
 
-            <button type="submit" class="btn-login">Iniciar sesión</button>
+            <button type="submit" class="btn-login" id="btn-login">Iniciar sesión</button>
 
         </form>
 
@@ -356,8 +356,7 @@
                 const datos = await respuesta.json();
 
                 if (respuesta.ok) {
-                    sessionStorage.setItem('token', datos.token);
-
+                    
                     mensaje.textContent = 'Inicio de sesión correcto';
                     mensaje.className = 'exito';
 

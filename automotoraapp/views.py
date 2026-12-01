@@ -17,7 +17,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
 
 from .models import Vehiculo
 
@@ -90,7 +90,7 @@ class SessionJWTAuthentication(BaseAuthentication):
         try:
             validated_token = jwt_auth.get_validated_token(access)
 
-        except TokenError:
+        except (TokenError, InvalidToken):
             # Access vencido: intentar renovar con Refresh.
             try:
                 serializer = TokenRefreshSerializer(data={"refresh": refresh})
@@ -206,7 +206,7 @@ def inicio(request):
 def crear_auto(request):
     return render(request, 'automotoraapp/crear.html',{'año_actual': date.today().year, 'fecha_actual': date.today().isoformat()})
 
-
+@sesion_web_requerida
 def catalogo(request):
     return render(request, 'automotoraapp/catalogo.html')
 
