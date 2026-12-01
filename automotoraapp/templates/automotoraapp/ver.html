@@ -252,7 +252,7 @@
             </div>
 
             <div class="botones">
-                <a href="{% url 'catalogo' %}" class="boton volver">Volver al catálogo</a>
+                <a href="/catalogo/" class="boton volver">Volver al catálogo</a>
                 <a id="enlaceEditar" class="boton editar">Editar vehículo</a>
                 <a id="enlaceEliminar" class="boton eliminar">Eliminar vehículo</a>
             </div>
@@ -264,37 +264,42 @@
     </script>
 
     <script>
-
-        const token = sessionStorage.getItem('token');
         const autoId = '{{ auto_id }}';
         const mensaje = document.getElementById('mensaje');
         const datosVehiculo = document.getElementById('datosVehiculo');
 
         async function cargarDetalle() {
-            if (!token) {
-                window.location.href = '/';
-                return;
-            }
             try {
-              const respuesta =await fetch(`/api/vehiculos/${autoId}/`,
+                const respuesta =await fetch(`/api/vehiculos/${autoId}/`,
               {
                 method: 'GET',
+                credentials: 'same-origin',
                 headers: {
-                  'Authorization': `Token ${token}`
+                  'Accept': 'application/json'
                 }
               }
               );
-              if (respuesta.status === 401 || respuesta.status === 403 ) 
-              {
-                sessionStorage.removeItem('token');
-                sessionStorage.removeItem('usuario');
-                window.location.href = '/';
-                return;
-              }
-              if (!respuesta.ok) 
-              {
-                throw new Error(`No se pudo consultar el vehículo. HTTP ${respuesta.status}`);
-              }
+            if (respuesta.status === 401) {
+
+                    window.location.replace("/?expired=1");
+                    return;
+
+                }
+
+            if (respuesta.status === 403) {
+                throw new Error(
+                    "Acceso rechazado. Verifica tu sesión.");
+                }
+
+            if (respuesta.status === 404) {
+                throw new Error(
+                    "La tarea solicitada no existe.");
+                }
+
+            if (!respuesta.ok) {
+                throw new Error(
+                    `Error al consultar la tarea. HTTP ${respuesta.status}`);
+                }
 
               const vehiculo = await respuesta.json();
               document.getElementById('tituloVehiculo').textContent = `${capitalizar(vehiculo.marca)} ${capitalizar(vehiculo.modelo)}`;
