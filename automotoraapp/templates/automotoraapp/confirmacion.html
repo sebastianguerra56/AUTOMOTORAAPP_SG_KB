@@ -60,6 +60,7 @@
   </style>
 </head>
 <body>
+    {% csrf_token %}
   <h1>✅ Vehículo actualizado con éxito</h1>
 
   <p id="mensaje">Cargando información...</p>
@@ -128,11 +129,10 @@
 
 
   <div>
-    <a href="{% url 'catalogo' %}" class="boton">Volver al catálogo</a>
-    <a href="{% url 'inicio' %}" class="boton">Volver al inicio</a>
+    <a href="/catalogo/" class="boton">Volver al catálogo</a>
+    <a href="/inicio/" class="boton">Volver al inicio</a>
   </div>
 <script>
-    const token = sessionStorage.getItem('token');
     const autoId = '{{ auto_id }}';
 
     const mensaje = document.getElementById('mensaje');
@@ -140,10 +140,6 @@
 
     async function cargarVehiculo() {
 
-        if (!token) {
-            window.location.href = '/';
-            return;
-        }
 
         try {
 
@@ -151,27 +147,43 @@
                 `/api/vehiculos/${autoId}/`,
                 {
                     method: 'GET',
+                    credentials: 'same-origin',
                     headers: {
-                        'Authorization': `Token ${token}`
+                        "Accept": 'application/json'
                     }
                 }
             );
 
-            if (
-                respuesta.status === 401 ||
-                respuesta.status === 403
-            ) {
-                sessionStorage.removeItem('token');
-                sessionStorage.removeItem('usuario');
-                window.location.href = '/';
-                return;
-            }
+                if (respuesta.status === 401) {
 
-            if (!respuesta.ok) {
-                throw new Error(
-                    `No se pudo consultar el vehículo. HTTP ${respuesta.status}`
-                );
-            }
+                    window.location.replace("/?expired=1");
+                    return;
+
+                }
+
+                if (respuesta.status === 403) {
+
+                    throw new Error(
+                        "Acceso rechazado. Verifica tu sesión."
+                    );
+
+                }
+
+                if (respuesta.status === 404) {
+
+                    throw new Error(
+                        "El vehículo solicitado no existe."
+                    );
+
+                }
+
+                if (!respuesta.ok) {
+
+                    throw new Error(
+                        `Error al consultar el vehículo. HTTP ${respuesta.status}`
+                    );
+
+                }
 
             const vehiculo = await respuesta.json();
 

@@ -1,0 +1,435 @@
+openapi: 3.0.3
+info:
+  title: API de Automotora
+  version: 1.0.0
+  description: API REST para administrar vehículos.
+paths:
+  /api/token/:
+    post:
+      operationId: token_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/token/refresh/:
+    post:
+      operationId: token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/vehiculos/:
+    get:
+      operationId: vehiculos_list
+      description: Devuelve todos los vehículos registrados.
+      summary: Listar vehículos
+      tags:
+      - Vehículos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VehiculoRespuesta'
+          description: ''
+    post:
+      operationId: vehiculos_create
+      description: Registra un vehículo nuevo. La fecha de registro se asigna automáticamente.
+      summary: Registrar un vehículo
+      tags:
+      - Vehículos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehiculoEntrada'
+            examples:
+              VehículoDeEjemplo:
+                value:
+                  marca: toyota
+                  modelo: corolla
+                  año: 2022
+                  color: blanco
+                  precio: 12500000
+                  kilometraje: 25000
+                  tipo_combustible: gasolina
+                  transmision: automatica
+                  numero_puertas: 4
+                summary: Vehículo de ejemplo
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehiculoEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehiculoEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiculoCreadoRespuesta'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+              examples:
+                ErrorDeValidación:
+                  value:
+                    error: El precio debe ser un valor numérico válido.
+                  summary: Error de validación
+          description: ''
+  /api/vehiculos/{auto_id}/:
+    get:
+      operationId: vehiculos_retrieve
+      description: Busca y devuelve un vehículo mediante su identificador.
+      summary: Consultar un vehículo
+      parameters:
+      - in: path
+        name: auto_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Vehículos
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiculoRespuesta'
+          description: ''
+        '404':
+          description: No existe un vehículo con ese ID.
+    put:
+      operationId: vehiculos_update
+      description: Reemplaza todos los campos editables del vehículo indicado.
+      summary: Actualizar un vehículo
+      parameters:
+      - in: path
+        name: auto_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Vehículos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehiculoEntrada'
+            examples:
+              VehículoActualizado:
+                value:
+                  marca: toyota
+                  modelo: corolla
+                  año: 2022
+                  color: blanco
+                  precio: 12500000
+                  kilometraje: 25000
+                  tipo_combustible: gasolina
+                  transmision: automatica
+                  numero_puertas: 4
+                summary: Vehículo actualizado
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VehiculoEntrada'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VehiculoEntrada'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehiculoActualizadoRespuesta'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorRespuesta'
+          description: ''
+        '404':
+          description: No existe un vehículo con ese ID.
+    delete:
+      operationId: vehiculos_destroy
+      description: Elimina el vehículo indicado. La respuesta no contiene cuerpo.
+      summary: Eliminar un vehículo
+      parameters:
+      - in: path
+        name: auto_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Vehículos
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: Vehículo eliminado correctamente.
+        '404':
+          description: No existe un vehículo con ese ID.
+components:
+  schemas:
+    ErrorRespuesta:
+      type: object
+      properties:
+        error:
+          type: string
+        detalles:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+      required:
+      - error
+    TipoCombustibleEnum:
+      enum:
+      - gasolina
+      - diesel
+      - electrico
+      - hibrido
+      type: string
+      description: |-
+        * `gasolina` - Gasolina
+        * `diesel` - Diesel
+        * `electrico` - Eléctrico
+        * `hibrido` - Híbrido
+    TokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - password
+      - refresh
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+      required:
+      - access
+      - refresh
+    TransmisionEnum:
+      enum:
+      - manual
+      - automatica
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `automatica` - Automática
+    VehiculoActualizadoRespuesta:
+      type: object
+      description: Describe los datos de un vehículo que devuelve la API.
+      properties:
+        id:
+          type: integer
+        marca:
+          type: string
+        modelo:
+          type: string
+        año:
+          type: integer
+        color:
+          type: string
+        precio:
+          type: string
+        kilometraje:
+          type: integer
+        tipo_combustible:
+          type: string
+        transmision:
+          type: string
+        numero_puertas:
+          type: integer
+        fecha_registro:
+          type: string
+          format: date
+        mensaje:
+          type: string
+      required:
+      - año
+      - color
+      - fecha_registro
+      - id
+      - kilometraje
+      - marca
+      - mensaje
+      - modelo
+      - numero_puertas
+      - precio
+      - tipo_combustible
+      - transmision
+    VehiculoCreadoRespuesta:
+      type: object
+      properties:
+        mensaje:
+          type: string
+        vehiculo:
+          $ref: '#/components/schemas/VehiculoRespuesta'
+      required:
+      - mensaje
+      - vehiculo
+    VehiculoEntrada:
+      type: object
+      description: Describe los campos que reciben POST y PUT en la API de vehículos.
+      properties:
+        marca:
+          type: string
+          maxLength: 100
+          minLength: 1
+        modelo:
+          type: string
+          maxLength: 100
+          minLength: 1
+        año:
+          type: integer
+          maximum: 2026
+          minimum: 1900
+        color:
+          type: string
+          maxLength: 50
+          minLength: 1
+        precio:
+          type: number
+          format: double
+          maximum: 1000000000000
+          minimum: 0
+          exclusiveMaximum: true
+        kilometraje:
+          type: integer
+          minimum: 0
+        tipo_combustible:
+          $ref: '#/components/schemas/TipoCombustibleEnum'
+        transmision:
+          $ref: '#/components/schemas/TransmisionEnum'
+        numero_puertas:
+          type: integer
+          maximum: 5
+          minimum: 2
+      required:
+      - año
+      - color
+      - kilometraje
+      - marca
+      - modelo
+      - numero_puertas
+      - precio
+      - tipo_combustible
+      - transmision
+    VehiculoRespuesta:
+      type: object
+      description: Describe los datos de un vehículo que devuelve la API.
+      properties:
+        id:
+          type: integer
+        marca:
+          type: string
+        modelo:
+          type: string
+        año:
+          type: integer
+        color:
+          type: string
+        precio:
+          type: string
+        kilometraje:
+          type: integer
+        tipo_combustible:
+          type: string
+        transmision:
+          type: string
+        numero_puertas:
+          type: integer
+        fecha_registro:
+          type: string
+          format: date
+      required:
+      - año
+      - color
+      - fecha_registro
+      - id
+      - kilometraje
+      - marca
+      - modelo
+      - numero_puertas
+      - precio
+      - tipo_combustible
+      - transmision
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

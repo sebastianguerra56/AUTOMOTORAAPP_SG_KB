@@ -291,6 +291,7 @@
         </p>
 
         <form id="formLogin">
+            {% csrf_token %}
 
             <label for="username">Usuario:</label>
             <input
@@ -299,6 +300,7 @@
                 name="username"
                 placeholder="Ingresa tu usuario"
                 autocomplete="username"
+                maxlength="150"
                 required
             >
 
@@ -309,10 +311,11 @@
                 name="password"
                 placeholder="Ingresa tu contraseña"
                 autocomplete="current-password"
+                maxlength="128"
                 required
             >
 
-            <button type="submit" class="btn-login">Iniciar sesión</button>
+            <button type="submit" class="btn-login" id="btn-login">Iniciar sesión</button>
 
         </form>
 
@@ -323,21 +326,27 @@
     <script>
         const formulario = document.getElementById('formLogin');
         const mensaje = document.getElementById('mensaje');
+        const boton =document.getElementById('btn-login');
+
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
         formulario.addEventListener('submit', async function(event) {
             event.preventDefault();
 
             const username = document.getElementById('username').value;
             const password = document.getElementById('password').value;
-
             mensaje.textContent = '';
             mensaje.className = '';
+            boton.disabled = true;
+            boton.textContent = "Iniciando sesión...";
 
             try {
-                const respuesta = await fetch('/api/login/', {
+                const respuesta = await fetch('/web/login/', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
                     },
                     body: JSON.stringify({
                         username: username,
@@ -348,8 +357,7 @@
                 const datos = await respuesta.json();
 
                 if (respuesta.ok) {
-                    sessionStorage.setItem('token', datos.token);
-
+                    
                     mensaje.textContent = 'Inicio de sesión correcto';
                     mensaje.className = 'exito';
 
@@ -366,6 +374,9 @@
                     'No se pudo conectar con el servidor. Intenta nuevamente.';
 
                 mensaje.className = 'error';
+            } finally {
+                boton.disabled = false;
+                boton.textContent = "Iniciar sesión";
             }
         });
     </script>

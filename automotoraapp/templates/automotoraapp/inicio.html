@@ -74,6 +74,8 @@
 </head>
 <body>
 
+  {%csrf_token%}
+
   <!-- Navbar -->
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container">
@@ -86,9 +88,10 @@
       
       <div class="collapse navbar-collapse" id="navbarNav">
         <ul class="navbar-nav ms-auto">
-          <li class="nav-item"><a class="nav-link" href="{% url 'inicio' %}">Inicio</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'catalogo' %}">Catálogo</a></li>
-          <li class="nav-item"><a class="nav-link" href="{% url 'crear_auto' %}">Registrar auto</a></li>
+          <li class="nav-item"><a class="nav-link" href="/inicio/">Inicio</a></li>
+          <li class="nav-item"><a class="nav-link" href="/catalogo/">Catálogo</a></li>
+          <li class="nav-item"><a class="nav-link" href="/crear/">Registrar auto</a></li>
+          <li class="nav-item"><button type="button" class="nav-link" href="/cerrar_sesion/" id="CerrarSession">Cerrar Sesión</button></li>
         </ul>
       </div>
     </div>
@@ -113,9 +116,41 @@
     </div>
 
     <!-- Botón al catálogo -->
-    <a href="{% url 'catalogo' %}" class="btn btn-naranja btn-lg fw-bold">Ver Catálogo</a>
+    <a href="/catalogo/" class="btn btn-naranja btn-lg fw-bold">Ver Catálogo</a>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    document.getElementById('CerrarSession').addEventListener('click', async function() {
+        const confirmar = confirm("¿Estás seguro de que deseas cerrar sesión?");
+        if (!confirmar) {
+            return;
+        }
+        this.disabled = true;
+        this.textContent = "Cerrando sesión...";  
+        try {
+              const respuesta = await fetch('/web/logout/', {
+                  method: 'POST',
+                  credentials: 'same-origin',
+                  headers: {
+                      'X-CSRFToken': csrfToken
+                  }
+              });
+  
+              if (respuesta.ok) {
+                  window.location.href = '/';
+              } else {
+                  alert('Error al cerrar sesión. Intenta nuevamente.');
+                  this.disabled = false;
+                  this.textContent = "Cerrar Sesión";
+              }
+          } catch (error) {
+              alert('Error de conexión con el servidor. Intenta nuevamente.');
+              this.disabled = false;
+              this.textContent = "Cerrar Sesión";
+          }
+      });
+  </script>
 </body>
 </html>
