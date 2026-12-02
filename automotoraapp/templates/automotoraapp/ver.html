@@ -293,12 +293,12 @@
 
             if (respuesta.status === 404) {
                 throw new Error(
-                    "La tarea solicitada no existe.");
+                    "El vehículo solicitado no existe.");
                 }
 
             if (!respuesta.ok) {
                 throw new Error(
-                    `Error al consultar la tarea. HTTP ${respuesta.status}`);
+                    `Error al consultar el vehículo. HTTP ${respuesta.status}`);
                 }
 
               const vehiculo = await respuesta.json();

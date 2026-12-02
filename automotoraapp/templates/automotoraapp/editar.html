@@ -343,15 +343,6 @@
                 );
             }
 
-            if (!respuesta.ok) {
-                const error = await respuesta.json().catch(() => ({}));
-
-                throw new Error(
-                    error.error ||
-                    `No se pudo actualizar el vehículo. HTTP ${respuesta.status}`
-                );
-            }
-
             window.location.href = `/confirmacion/${autoId}/`;
 
         } catch (error) {
