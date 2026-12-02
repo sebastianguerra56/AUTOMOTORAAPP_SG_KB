@@ -9,11 +9,10 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authtoken.models import Token
 from rest_framework.authentication import TokenAuthentication
-from django.core.exceptions import ValidationError
 
 from .models import Vehiculo
 
-
+# Create your views here.
 def inicio(request):
     return render(request, 'automotoraapp/inicio.html')
 
@@ -24,16 +23,23 @@ def catalogo(request):
     return render(request, 'automotoraapp/catalogo.html')
 
 def ver_auto(request, auto_id):
-    return render(request, 'automotoraapp/ver.html', {'auto_id': auto_id})
+    return render(request, 'automotoraapp/ver.html')
+
 
 def editar_auto(request, auto_id):
-    return render(request, 'automotoraapp/editar.html', {'auto_id': auto_id})
+    auto = get_object_or_404(Vehiculo, id=auto_id)
+
+    return render(request, 'automotoraapp/editar.html', {
+        'auto': auto
+    })
+
 
 def eliminar_auto(request, auto_id):
-    return render(request, 'automotoraapp/eliminar.html', {'auto_id': auto_id})
+    auto = get_object_or_404(Vehiculo, id=auto_id)
 
-def confirmacion_auto(request, auto_id):
-    return render(request, 'automotoraapp/confirmacion.html', {'auto_id': auto_id})
+    return render(request, 'automotoraapp/eliminar.html', {
+        'auto': auto
+    })
 
 def login(request):
     return render(request, 'automotoraapp/login.html')
@@ -159,12 +165,9 @@ class VehiculoDetalleAPIView(APIView):
         vehiculo.delete()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
-    
     #PUT: actualizar todos los campos editables de un vehículo
     def put(self, request, auto_id):
         vehiculo = get_object_or_404(Vehiculo, id=auto_id)
-        if not isinstance(request.data, dict):
-            return Response({'error': 'Debes enviar un objeto JSON con los datos.'}, status=status.HTTP_400_BAD_REQUEST)
 
         # Recibir los datos enviados por el cliente
         marca = request.data.get('marca')
@@ -193,60 +196,18 @@ class VehiculoDetalleAPIView(APIView):
                 'error': 'Debes enviar todos los datos del vehículo.'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-                # Comprobar que los textos sean válidos
-        for campo in [
-            'marca', 'modelo', 'color',
-            'tipo_combustible', 'transmision'
-        ]:
-            valor = request.data[campo]
-
-            if not isinstance(valor, str) or not valor.strip():
-                return Response({
-                    'error': f'El campo {campo} debe contener texto y no estar vacío.'
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-        # Comprobar los tipos de los campos enteros
-        for campo in ['año', 'kilometraje', 'numero_puertas']:
-            if type(request.data[campo]) not in (int, str):
-                return Response({
-                    'error': f'El campo {campo} debe ser un número entero.'
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-        if type(precio) not in (int, float, str):
-            return Response({
-                'error': 'El precio debe ser un valor numérico.'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # Limpiar los textos antes de asignarlos
-        marca = marca.strip().lower()
-        modelo = modelo.strip().lower()
-        color = color.strip().lower()
-        tipo_combustible = tipo_combustible.strip().lower()
-        transmision = transmision.strip().lower()
-
         # Asignar los nuevos datos al vehículo
-        vehiculo.marca = marca.lower()
-        vehiculo.modelo = modelo.lower()
+        vehiculo.marca = marca
+        vehiculo.modelo = modelo
         vehiculo.año = año
-        vehiculo.color = color.lower()
+        vehiculo.color = color
         vehiculo.precio = precio
         vehiculo.kilometraje = kilometraje
-        vehiculo.tipo_combustible = tipo_combustible.lower()
-        vehiculo.transmision = transmision.lower()
+        vehiculo.tipo_combustible = tipo_combustible
+        vehiculo.transmision = transmision
         vehiculo.numero_puertas = numero_puertas
 
         # Guardar los cambios en la base de datos
-        # Validar las reglas de models.py antes de guardar
-        try:
-            vehiculo.full_clean()
-
-        except ValidationError as error:
-            return Response({
-                'error': ' '.join(error.messages),
-                'errores': error.message_dict
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # Guardar únicamente cuando los datos sean válidos
         vehiculo.save()
 
         return Response({
