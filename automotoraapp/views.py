@@ -1,69 +1,239 @@
+from functools import wraps
+import json
+
 from django.shortcuts import render, redirect, get_object_or_404
-from django.http import HttpResponse
+from django.http import JsonResponse
 from django.contrib.auth import authenticate
+from django.views.decorators.http import require_POST
 from datetime import date
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.authtoken.models import Token
-from rest_framework.authentication import TokenAuthentication
+from rest_framework.authentication import BaseAuthentication, SessionAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.permissions import IsAuthenticated
+
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
 
 from .models import Vehiculo
 
-# Create your views here.
+def sesion_web_requerida(vista):
+    """
+    Comprueba que exista una sesión web válida.
+    Renueva el Access Token cuando expira.
+    """
+
+    @wraps(vista)
+    def funcion(request, *args, **kwargs):
+
+        access = request.session.get("access")
+        refresh = request.session.get("refresh")
+
+        if not access or not refresh:
+            request.session.flush()
+            return redirect("/")
+
+        try:
+            AccessToken(access)
+
+        except TokenError:
+            try:
+                serializer = TokenRefreshSerializer(data={"refresh": refresh})
+                serializer.is_valid(raise_exception=True)
+
+                nuevos_tokens = serializer.validated_data
+
+                request.session["access"] = nuevos_tokens["access"]
+
+                if "refresh" in nuevos_tokens:
+                    request.session["refresh"] = nuevos_tokens["refresh"]
+
+            except Exception:
+                request.session.flush()
+                return redirect("/")
+
+        return vista(request, *args, **kwargs)
+
+    return funcion
+
+class SessionJWTAuthentication(BaseAuthentication):
+    """
+    Permite que las API REST utilicen el JWT almacenado
+    en la sesión Django cuando no reciben un Bearer Token.
+
+    También renueva automáticamente el Access Token.
+    """
+
+    def authenticate(self, request):
+
+        access = request.session.get("access")
+        refresh = request.session.get("refresh")
+
+        # Si no hay sesión JWT, permite continuar con
+        # el siguiente método de autenticación.
+        if not access and not refresh:
+            return None
+
+        if not access or not refresh:
+            request.session.flush()
+            raise AuthenticationFailed("Sesión expirada. Inicia sesión nuevamente.")
+
+        # Exigir CSRF cuando se utiliza autenticación por sesión.
+        SessionAuthentication().enforce_csrf(request)
+
+        jwt_auth = JWTAuthentication()
+
+        try:
+            validated_token = jwt_auth.get_validated_token(access)
+
+        except (TokenError, InvalidToken):
+            # Access vencido: intentar renovar con Refresh.
+            try:
+                serializer = TokenRefreshSerializer(data={"refresh": refresh})
+                serializer.is_valid(raise_exception=True)
+
+                nuevos_tokens = serializer.validated_data
+
+                request.session["access"] = nuevos_tokens["access"]
+
+                if "refresh" in nuevos_tokens:
+                    request.session["refresh"] = nuevos_tokens["refresh"]
+
+                validated_token = jwt_auth.get_validated_token(
+                    request.session["access"]
+                )
+
+            except Exception:
+                request.session.flush()
+                raise AuthenticationFailed(
+                    "Tu sesión ha expirado. Inicia sesión nuevamente."
+                )
+
+        try:
+            usuario = jwt_auth.get_user(validated_token)
+
+            if not usuario.is_active:
+                request.session.flush()
+                raise AuthenticationFailed("Usuario desactivado.")
+
+        except AuthenticationFailed:
+            request.session.flush()
+            raise
+
+        return (usuario, validated_token)
+
+def login_pagina(request):
+
+    if request.session.get("access") and request.session.get("refresh"):
+        return redirect("/inicio/")
+
+    return render(request, "automotoraapp/login.html")
+
+@require_POST
+def login_web(request):
+
+    try:
+        datos = json.loads(request.body)
+
+        username = datos.get("username")
+        password = datos.get("password")
+
+        if not username or not password:
+            return JsonResponse(
+                {"error": "Debes ingresar usuario y contraseña"}, status=400
+            )
+        if len(username) > 150 or len(password) > 128:
+            return JsonResponse(
+                {"error": "El usuario admite hasta 150 caracteres y la contraseña hasta 128."},
+                status=400)
+
+
+        usuario = authenticate(request, username=username, password=password)
+
+        if usuario is None:
+            return JsonResponse(
+                {"error": "Usuario o contraseña incorrectos"}, status=401
+            )
+
+        if not usuario.is_active:
+            return JsonResponse({"error": "La cuenta está desactivada"}, status=403)
+
+        # Generar JWT.
+        refresh = RefreshToken.for_user(usuario)
+
+        access_token = str(refresh.access_token)
+        refresh_token = str(refresh)
+
+        # Crear una nueva sesión Django.
+        request.session.flush()
+
+        request.session["access"] = access_token
+        request.session["refresh"] = refresh_token
+        request.session["usuario"] = usuario.username
+
+        # Expiración de sesión: 30 minutos.
+        request.session.set_expiry(1800)
+
+        return JsonResponse(
+            {"mensaje": "Inicio de sesión correcto", "usuario": usuario.username}
+        )
+
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Solicitud JSON inválida"}, status=400)
+
+@require_POST
+def cerrar_sesion(request):
+
+    refresh = request.session.get("refresh")
+
+    if refresh:
+        try:
+            token = RefreshToken(refresh)
+            token.blacklist()
+
+        except TokenError:
+            pass
+
+    # Destruir la sesión Django.
+    request.session.flush()
+
+    return JsonResponse({"mensaje": "Sesión cerrada correctamente"})
+
+@sesion_web_requerida
 def inicio(request):
     return render(request, 'automotoraapp/inicio.html')
 
+@sesion_web_requerida
 def crear_auto(request):
     return render(request, 'automotoraapp/crear.html',{'año_actual': date.today().year, 'fecha_actual': date.today().isoformat()})
 
+@sesion_web_requerida
 def catalogo(request):
     return render(request, 'automotoraapp/catalogo.html')
 
+@sesion_web_requerida
 def ver_auto(request, auto_id):
-    return render(request, 'automotoraapp/ver.html')
+    return render(request, 'automotoraapp/ver.html', {'auto_id': auto_id})
 
-
+@sesion_web_requerida
 def editar_auto(request, auto_id):
-    auto = get_object_or_404(Vehiculo, id=auto_id)
+    return render(request, 'automotoraapp/editar.html', {'auto_id': auto_id})
 
-    return render(request, 'automotoraapp/editar.html', {
-        'auto': auto
-    })
-
-
+@sesion_web_requerida
 def eliminar_auto(request, auto_id):
-    auto = get_object_or_404(Vehiculo, id=auto_id)
+    return render(request, 'automotoraapp/eliminar.html', {'auto_id': auto_id})
 
-    return render(request, 'automotoraapp/eliminar.html', {
-        'auto': auto
-    })
+@sesion_web_requerida
+def confirmacion_auto(request, auto_id):
+    return render(request, 'automotoraapp/confirmacion.html', {'auto_id': auto_id})
 
-def login(request):
-    return render(request, 'automotoraapp/login.html')
-
-class LoginAPIView(APIView):
-    permission_classes = [AllowAny]
-
-    def post(self, request):
-        username = request.data.get('username')
-        password = request.data.get('password')
-        usuario = authenticate(username=username, password=password)
-        if usuario is not None:
-            token, creado = Token.objects.get_or_create(user=usuario)
-            return Response({
-                'mensaje': 'Autenticacion correcta',
-                'usuario': usuario.username,
-                'token': token.key
-            }, status=status.HTTP_200_OK)
-        return Response({
-            'error': 'Usuario o contraseña incorrectos'             
-            }, status=status.HTTP_401_UNAUTHORIZED)
 
 class AutomotoraAPIView(APIView):
-    authentication_classes = [TokenAuthentication]
+    authentication_classes = [JWTAuthentication, SessionJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     #Get listar todos los vehículos
@@ -138,7 +308,7 @@ class AutomotoraAPIView(APIView):
         }, status=status.HTTP_201_CREATED)
 
 class VehiculoDetalleAPIView(APIView):
-    authentication_classes = [TokenAuthentication]
+    authentication_classes = [JWTAuthentication, SessionJWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     #Get obtener un vehículo por su ID
@@ -165,6 +335,7 @@ class VehiculoDetalleAPIView(APIView):
         vehiculo.delete()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
+    
     #PUT: actualizar todos los campos editables de un vehículo
     def put(self, request, auto_id):
         vehiculo = get_object_or_404(Vehiculo, id=auto_id)
@@ -197,14 +368,14 @@ class VehiculoDetalleAPIView(APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
         # Asignar los nuevos datos al vehículo
-        vehiculo.marca = marca
-        vehiculo.modelo = modelo
+        vehiculo.marca = marca.lower()
+        vehiculo.modelo = modelo.lower()
         vehiculo.año = año
-        vehiculo.color = color
+        vehiculo.color = color.lower()
         vehiculo.precio = precio
         vehiculo.kilometraje = kilometraje
-        vehiculo.tipo_combustible = tipo_combustible
-        vehiculo.transmision = transmision
+        vehiculo.tipo_combustible = tipo_combustible.lower()
+        vehiculo.transmision = transmision.lower()
         vehiculo.numero_puertas = numero_puertas
 
         # Guardar los cambios en la base de datos
