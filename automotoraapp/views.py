@@ -20,8 +20,16 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.exceptions import TokenError, InvalidToken
+from drf_spectacular.utils import extend_schema, OpenApiExample, OpenApiResponse
 
 from .models import Vehiculo
+from .serializers import (
+    ErrorRespuestaSerializer,
+    VehiculoActualizadoRespuestaSerializer,
+    VehiculoCreadoRespuestaSerializer,
+    VehiculoEntradaSerializer,
+    VehiculoRespuestaSerializer,
+)
 
 def sesion_web_requerida(vista):
     """
@@ -248,6 +256,12 @@ class AutomotoraAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     #Get listar todos los vehículos
+    @extend_schema(
+        tags=["Vehículos"],
+        summary="Listar vehículos",
+        description="Devuelve todos los vehículos registrados.",
+        responses={200: VehiculoRespuestaSerializer(many=True)},
+    )
     def get(self, request):
         vehiculos = Vehiculo.objects.all()
         datos = []
@@ -269,6 +283,39 @@ class AutomotoraAPIView(APIView):
         return Response(datos, status=status.HTTP_200_OK)
     
     #Post Registrar un nuevo vehículo
+    @extend_schema(
+        tags=["Vehículos"],
+        summary="Registrar un vehículo",
+        description="Registra un vehículo nuevo. La fecha de registro se asigna automáticamente.",
+        request=VehiculoEntradaSerializer,
+        responses={
+            201: VehiculoCreadoRespuestaSerializer,
+            400: ErrorRespuestaSerializer,
+        },
+        examples=[
+            OpenApiExample(
+                "Vehículo de ejemplo",
+                value={
+                    "marca": "toyota",
+                    "modelo": "corolla",
+                    "año": 2022,
+                    "color": "blanco",
+                    "precio": 12500000,
+                    "kilometraje": 25000,
+                    "tipo_combustible": "gasolina",
+                    "transmision": "automatica",
+                    "numero_puertas": 4,
+                },
+                request_only=True,
+            ),
+            OpenApiExample(
+                "Error de validación",
+                value={"error": "El precio debe ser un valor numérico válido."},
+                response_only=True,
+                status_codes=["400"],
+            ),
+        ],
+    )
     def post(self, request):
 
         datos = {
@@ -357,6 +404,15 @@ class VehiculoDetalleAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     #Get obtener un vehículo por su ID
+    @extend_schema(
+        tags=["Vehículos"],
+        summary="Consultar un vehículo",
+        description="Busca y devuelve un vehículo mediante su identificador.",
+        responses={
+            200: VehiculoRespuestaSerializer,
+            404: OpenApiResponse(description="No existe un vehículo con ese ID."),
+        },
+    )
     def get(self, request, auto_id):
         vehiculo = get_object_or_404(Vehiculo, id=auto_id)
         datos = {
@@ -374,6 +430,15 @@ class VehiculoDetalleAPIView(APIView):
         }
         return Response(datos, status=status.HTTP_200_OK)
     #DELETE: eliminar un vehículo por su ID
+    @extend_schema(
+        tags=["Vehículos"],
+        summary="Eliminar un vehículo",
+        description="Elimina el vehículo indicado. La respuesta no contiene cuerpo.",
+        responses={
+            204: OpenApiResponse(description="Vehículo eliminado correctamente."),
+            404: OpenApiResponse(description="No existe un vehículo con ese ID."),
+        },
+    )
     def delete(self, request, auto_id):
         vehiculo = get_object_or_404(Vehiculo, id=auto_id)
 
@@ -382,6 +447,34 @@ class VehiculoDetalleAPIView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
     
     #PUT: actualizar todos los campos editables de un vehículo
+    @extend_schema(
+        tags=["Vehículos"],
+        summary="Actualizar un vehículo",
+        description="Reemplaza todos los campos editables del vehículo indicado.",
+        request=VehiculoEntradaSerializer,
+        responses={
+            200: VehiculoActualizadoRespuestaSerializer,
+            400: ErrorRespuestaSerializer,
+            404: OpenApiResponse(description="No existe un vehículo con ese ID."),
+        },
+        examples=[
+            OpenApiExample(
+                "Vehículo actualizado",
+                value={
+                    "marca": "toyota",
+                    "modelo": "corolla",
+                    "año": 2022,
+                    "color": "blanco",
+                    "precio": 12500000,
+                    "kilometraje": 25000,
+                    "tipo_combustible": "gasolina",
+                    "transmision": "automatica",
+                    "numero_puertas": 4,
+                },
+                request_only=True,
+            ),
+        ],
+    )
     def put(self, request, auto_id):
         vehiculo = get_object_or_404(Vehiculo, id=auto_id)
 
