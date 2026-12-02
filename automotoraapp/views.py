@@ -146,6 +146,11 @@ def login_web(request):
             return JsonResponse(
                 {"error": "Debes ingresar usuario y contraseña"}, status=400
             )
+        if len(username) > 150 or len(password) > 128:
+            return JsonResponse(
+                {"error": "El usuario admite hasta 150 caracteres y la contraseña hasta 128."},
+                status=400)
+
 
         usuario = authenticate(request, username=username, password=password)
 
