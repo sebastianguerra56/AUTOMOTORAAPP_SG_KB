@@ -7,7 +7,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.contrib.auth import authenticate
 from django.views.decorators.http import require_POST
-from datetime import date
+from django.utils import timezone
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -211,7 +211,16 @@ def inicio(request):
 
 @sesion_web_requerida
 def crear_auto(request):
-    return render(request, 'automotoraapp/crear.html',{'año_actual': date.today().year, 'fecha_actual': date.today().isoformat()})
+    hoy = timezone.localdate()
+
+    return render(
+        request,
+        'automotoraapp/crear.html',
+        {
+            'año_actual': hoy.year,
+            'fecha_actual': hoy.isoformat(),
+        }
+    )
 
 @sesion_web_requerida
 def catalogo(request):
@@ -262,36 +271,70 @@ class AutomotoraAPIView(APIView):
     #Post Registrar un nuevo vehículo
     def post(self, request):
 
-        #Recibir datos del cliente
-        marca = request.data.get('marca')
-        modelo = request.data.get('modelo')
-        año = request.data.get('año')
-        color = request.data.get('color')
-        precio = request.data.get('precio')
-        kilometraje = request.data.get('kilometraje')
-        tipo_combustible = request.data.get('tipo_combustible')
-        transmision = request.data.get('transmision')
-        numero_puertas = request.data.get('numero_puertas')
-        fecha_registro = request.data.get('fecha_registro')
+        datos = {
+            'marca': request.data.get('marca'),
+            'modelo': request.data.get('modelo'),
+            'año': request.data.get('año'),
+            'color': request.data.get('color'),
+            'precio': request.data.get('precio'),
+            'kilometraje': request.data.get('kilometraje'),
+            'tipo_combustible': request.data.get('tipo_combustible'),
+            'transmision': request.data.get('transmision'),
+            'numero_puertas': request.data.get('numero_puertas'),
+        }
 
-        if marca is None or modelo is None or año is None or color is None or precio is None or kilometraje is None or tipo_combustible is None or transmision is None or numero_puertas is None or fecha_registro is None:
+        if any(valor is None for valor in datos.values()):
             return Response({
-                'error': 'Debe proporcionar todos los datos para el vehículo'
+                'error': 'Debe proporcionar todos los datos para el vehículo.'
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        #Registramos el vehículo en la base de datos
-        vehiculo = Vehiculo.objects.create(
-            marca=marca.lower(),
-            modelo=modelo.lower(),
-            año=año,
-            color=color.lower(),
-            precio=precio,
-            kilometraje=kilometraje,
-            tipo_combustible=tipo_combustible.lower(),
-            transmision=transmision.lower(),
-            numero_puertas=numero_puertas,
-            fecha_registro=fecha_registro
-        )
+        campos_texto = [
+            'marca', 'modelo', 'color',
+            'tipo_combustible', 'transmision'
+        ]
+
+        for campo in campos_texto:
+            valor = datos[campo]
+            if not isinstance(valor, str) or not valor.strip():
+                return Response({
+                    'error': f'El campo {campo} debe contener texto válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            datos[campo] = valor.strip().lower()
+
+        campos_enteros = ['año', 'kilometraje', 'numero_puertas']
+
+        for campo in campos_enteros:
+            valor = datos[campo]
+            if isinstance(valor, bool):
+                return Response({
+                    'error': f'El campo {campo} debe ser un número entero.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                datos[campo] = int(valor)
+            except (TypeError, ValueError):
+                return Response({
+                    'error': f'El campo {campo} debe ser un número entero válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            datos['precio'] = Decimal(str(datos['precio']))
+        except (InvalidOperation, TypeError, ValueError):
+            return Response({
+                'error': 'El precio debe ser un valor numérico válido.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        vehiculo = Vehiculo(**datos)
+
+        try:
+            vehiculo.full_clean()
+        except ValidationError as error:
+            return Response({
+                'error': ' '.join(error.messages),
+                'detalles': error.message_dict
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        vehiculo.save()
         return Response({
             'mensaje': 'Vehículo creado correctamente',
             'vehiculo': {

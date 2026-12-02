@@ -359,10 +359,9 @@
 
                 const informacion = document.createElement('p');
                 informacion.className = 'card-text';
-                informacion.innerHTML = `
-                    Año: ${vehiculo.año} <br>
-                    Color: ${vehiculo.color} <br>
-                    Precio: $${vehiculo.precio}`;
+                informacion.style.whiteSpace = 'pre-line';
+                informacion.textContent =
+                `Año: ${vehiculo.año}\nColor: ${vehiculo.color}\nPrecio: $${vehiculo.precio}`;
 
                 const botones = document.createElement('div');
                 botones.className = 'mt-auto text-center';

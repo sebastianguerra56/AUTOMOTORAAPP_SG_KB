@@ -203,8 +203,7 @@
       <div class="mb-3">
         <label for="fecha_registro">
           Fecha de Registro:
-        </label>
-        <input type="date" id="fecha_registro" name="fecha_registro" class="form-control" max="{{ fecha_actual }}" required>
+        </label><input type="date" id="fecha_registro" class="form-control" value="{{ fecha_actual }}" disabled>
       </div>
 
       <button type="submit" class="btn-naranja w-100" id="btnRegistrar">REGISTRAR</button>
@@ -253,8 +252,7 @@
         kilometraje: document.getElementById('kilometraje').value,
         tipo_combustible: document.getElementById('tipo_combustible').value,
         transmision: document.getElementById('transmision').value,
-        numero_puertas: document.getElementById('numero_puertas').value,
-        fecha_registro: document.getElementById('fecha_registro').value
+        numero_puertas: document.getElementById('numero_puertas').value
       };
 
       botonRegistrar.disabled = true;
