@@ -1,6 +1,8 @@
 from functools import wraps
 import json
+from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.contrib.auth import authenticate
@@ -340,6 +342,11 @@ class VehiculoDetalleAPIView(APIView):
     def put(self, request, auto_id):
         vehiculo = get_object_or_404(Vehiculo, id=auto_id)
 
+        if not isinstance(request.data, dict):
+            return Response({
+                'error': 'Debes enviar un objeto JSON con los datos del vehículo.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
         # Recibir los datos enviados por el cliente
         marca = request.data.get('marca')
         modelo = request.data.get('modelo')
@@ -366,17 +373,75 @@ class VehiculoDetalleAPIView(APIView):
             return Response({
                 'error': 'Debes enviar todos los datos del vehículo.'
             }, status=status.HTTP_400_BAD_REQUEST)
+        
+        campos_texto = {
+            'marca': marca,
+            'modelo': modelo,
+            'color': color,
+            'tipo_combustible': tipo_combustible,
+            'transmision': transmision
+        }
 
+        for campo, valor in campos_texto.items():
+            if not isinstance(valor, str) or not valor.strip():
+                return Response({
+
+                    'error': f'El campo {campo} debe contener un texto válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+        campos_enteros = {
+            'año': año,
+            'kilometraje': kilometraje,
+            'numero_puertas': numero_puertas
+        }
+
+        for campo, valor in campos_enteros.items():
+            if isinstance(valor, bool) or not isinstance(valor, (int, str)):
+                return Response({
+                    'error': f'El campo {campo} debe ser un número entero.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                campos_enteros[campo] = int(valor)
+            except ValueError:
+                return Response({
+                    'error': f'El campo {campo} debe ser un número entero válido.'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+        if isinstance(precio, bool) or not isinstance(precio, (int, float, str)):
+            return Response({
+                'error': 'El precio debe ser un valor numérico.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            precio = Decimal(str(precio))
+        except InvalidOperation:
+            return Response({
+                'error': 'El precio debe ser un valor numérico válido.'
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+            
         # Asignar los nuevos datos al vehículo
-        vehiculo.marca = marca.lower()
-        vehiculo.modelo = modelo.lower()
-        vehiculo.año = año
-        vehiculo.color = color.lower()
+
+        vehiculo.marca = marca.strip().lower()
+        vehiculo.modelo = modelo.strip().lower()
+        vehiculo.año = campos_enteros['año']
+        vehiculo.color = color.strip().lower()
         vehiculo.precio = precio
-        vehiculo.kilometraje = kilometraje
-        vehiculo.tipo_combustible = tipo_combustible.lower()
-        vehiculo.transmision = transmision.lower()
-        vehiculo.numero_puertas = numero_puertas
+        vehiculo.kilometraje = campos_enteros['kilometraje']
+        vehiculo.tipo_combustible = tipo_combustible.strip().lower()
+        vehiculo.transmision = transmision.strip().lower()
+        vehiculo.numero_puertas = campos_enteros['numero_puertas']
+
+        
+        # Validar las reglas del modelo antes de guardar
+        try:
+            vehiculo.full_clean()
+        except ValidationError as error:
+            return Response({
+                'error': ' '.join(error.messages),
+                'detalles': error.message_dict
+            }, status=status.HTTP_400_BAD_REQUEST)
 
         # Guardar los cambios en la base de datos
         vehiculo.save()
